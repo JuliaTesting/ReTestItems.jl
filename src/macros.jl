@@ -62,13 +62,14 @@ end
 ### testitem
 ###
 
+# Base's nanosecond timers and GC counters are 64-bit even on 32-bit systems.
 Base.@kwdef struct PerfStats
-    elapsedtime::UInt=0
-    bytes::Int=0
-    gctime::Int=0
-    allocs::Int=0
-    compile_time::UInt=0
-    recompile_time::UInt=0
+    elapsedtime::UInt64=0
+    bytes::Int64=0
+    gctime::Int64=0
+    allocs::Int64=0
+    compile_time::UInt64=0
+    recompile_time::UInt64=0
 end
 
 # Adapted from Base.@time
