@@ -20,6 +20,19 @@ end
 
 @testset "macros.jl" verbose=true begin
 
+@testset "PerfStats preserves 64-bit counters on 32-bit platforms" begin
+    stats = ReTestItems.PerfStats(;
+        elapsedtime=20_000_000_000, bytes=5_000_000_000, gctime=3_000_000_000,
+        allocs=4_000_000_000, compile_time=8_000_000_000, recompile_time=5_000_000_000,
+    )
+    @test stats.elapsedtime == 20_000_000_000
+    @test stats.bytes == 5_000_000_000
+    @test stats.gctime == 3_000_000_000
+    @test stats.allocs == 4_000_000_000
+    @test stats.compile_time == 8_000_000_000
+    @test stats.recompile_time == 5_000_000_000
+end
+
 @testset "testsetup macro basic" begin
     ts = @testsetup module TS1
         x = 1

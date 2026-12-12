@@ -651,13 +651,13 @@ end
 
 @testset "test retrying failing testitem" begin
     file = joinpath(TEST_FILES_DIR, "_retry_tests.jl")
-    # This directory must match what's set in `_retry_tests`
-    # Use `/tmp` directly instead of `mktemp` to remove chance that files are cleaned up
-    # as soon as the worker process crashes.
-    tmpdir = joinpath("/tmp", "JL_RETESTITEMS_TEST_TMPDIR")
+    # The parent owns the directory so retry counters survive worker restarts.
+    tmpdir = mktempdir()
     # must run with `testitem_timeout < 20` for test to timeout as expected.
     # and must run with `nworkers > 0` for retries to be supported.
-    results = encased_testset(()->runtests(file; nworkers=1, retries=2, testitem_timeout=5))
+    results = withenv("JL_RETESTITEMS_TEST_TMPDIR" => tmpdir) do
+        encased_testset(()->runtests(file; nworkers=1, retries=2, testitem_timeout=5))
+    end
     # Test we _ran_ each test-item the expected number of times
     read_count(x) = parse(Int, read(x, String))
     # Passes on second attempt, so only need to retry once.
@@ -680,13 +680,6 @@ end
     @test n_tests(results) == 6
     # Testitems 1, 2, and 6 pass on retry.
     @test n_passed(results) == 3
-
-    # Clear out any files created by this testset
-    foreach(readdir(tmpdir; join=true)) do tmp
-        # `force` in case it gets cleaned up between `readdir` and `rm`
-        contains(tmp, "num_runs") && rm(tmp; force=true)
-    end
-    rm(tmpdir; force=true)
 end
 
 # There was previously a bug where if `runtests` were called from inside another `@testset`

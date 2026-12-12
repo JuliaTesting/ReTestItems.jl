@@ -1,7 +1,7 @@
 @testsetup module StatefulSetup
     export NUM_RUNS_1, NUM_RUNS_2, NUM_RUNS_3, NUM_RUNS_4
     export tmpdir
-    const tmpdir = mkpath(joinpath("/tmp", "JL_RETESTITEMS_TEST_TMPDIR"))
+    const tmpdir = ENV["JL_RETESTITEMS_TEST_TMPDIR"]
     const NUM_RUNS_1 = Ref{Int}(0)
     const NUM_RUNS_2 = Ref{Int}(0)
     const NUM_RUNS_3 = Ref{Int}(0)
@@ -47,13 +47,13 @@ end
 # For these tests to timeout, must be run with `testitem_timeout < 20`
 # Cannot use `StatefulSetup` for testing timeouts, as it will be a new worker
 # every retry, so the `setup` will always have been re-evaluated anew.
-# Instead we write a new file for each run. We don't use `tempdir()` in case files written
-# there get cleaned up as soon as the worker dies.
+# Instead we write a new file for each run. The parent creates the directory
+# so its contents survive worker timeouts.
 # We need to write a new file each time for our counting to be correct, so if the assertion
 # fails we need to switch to a more robust ways of creating unique filenames.
 @testitem "Timeout always" retries=1 begin
     using Random
-    tmpdir = mkpath(joinpath("/tmp", "JL_RETESTITEMS_TEST_TMPDIR"))
+    tmpdir = ENV["JL_RETESTITEMS_TEST_TMPDIR"]
     filename = joinpath(tmpdir, "num_runs_5_" * randstring())
     @assert !isfile(filename)
     write(filename, "1")
@@ -63,7 +63,7 @@ end
 
 @testitem "Timeout first, pass after" retries=1 begin
     using Random
-    tmpdir = mkpath(joinpath("/tmp", "JL_RETESTITEMS_TEST_TMPDIR"))
+    tmpdir = ENV["JL_RETESTITEMS_TEST_TMPDIR"]
     filename = joinpath(tmpdir, "num_runs_6_" * randstring())
     @assert !isfile(filename)
     is_first_run = !any(contains("num_runs_6"), readdir(tmpdir))

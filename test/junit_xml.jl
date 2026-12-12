@@ -14,6 +14,9 @@ using DeepDiffs: deepdiff
 # remove things that vary on each run: timestamps, run times, line numbers, repo locations
 # or which depend on the Julia VERSION being used
 function remove_variables(str)
+    # Normalize before matching paths and multiline diagnostics below. Windows
+    # separators are printed once in logs and escaped in XML attributes.
+    str = replace(str, "\r\n" => "\n", r"test\\{1,2}testfiles\\{1,2}" => "test/testfiles/")
     return replace(str,
         # Replace timestamps and times with "0"
         r" timestamp=\\\"[^\\\"]*\\\"" => " timestamp=\"0\"",
@@ -79,6 +82,12 @@ end
 
 @testset "junit_xml.jl" verbose=true begin
 
+@testset "Windows reference formatting" begin
+    @test remove_variables("test\\testfiles\\_skip_tests.jl\r\n") == "test/testfiles/_skip_tests.jl\n"
+    @test remove_variables(raw"test\\testfiles\\_skip_tests.jl") == "test/testfiles/_skip_tests.jl"
+    @test remove_variables(raw"unrelated\log") == raw"unrelated\log"
+end
+
 @testset "JUnit reference tests" verbose=true begin
     REF_DIR = joinpath(pkgdir(ReTestItems), "test", "references")
     @testset "retries=0, nworkers=$nworkers" for nworkers in (0, 1)
@@ -108,17 +117,11 @@ end
 
     @testset "Correct logs for each retry, nworkers=$nworkers" for nworkers in (0, 1)
         mktempdir() do dir
-            withenv("RETESTITEMS_REPORT_LOCATION" => dir, "RETESTITEMS_NWORKERS" => nworkers) do
+            withenv("RETESTITEMS_REPORT_LOCATION" => dir, "RETESTITEMS_NWORKERS" => nworkers,
+                    "JL_RETESTITEMS_TEST_TMPDIR" => dir) do
                 try # Ignore the fact that the `_retry_tests.jl` testset has failures/errors.
                     run(`$(Base.julia_cmd()) --project -e 'using ReTestItems; runtests("testfiles/_retry_tests.jl"; testitem_timeout=5, report=true, retries=2)'`)
                 catch
-                finally
-                    # running `_retry_tests` creates files which we need to clean up before
-                    # we run `_retry_tests` again, because these files store state that is
-                    # used to control the behaviour of the tests.
-                    foreach(readdir(joinpath("/tmp", "JL_RETESTITEMS_TEST_TMPDIR"); join=true)) do tmp
-                        rm(tmp; force=true)
-                    end
                 end
                 report = only(filter(endswith("xml"), readdir(dir, join=true)))
                 # timeouts are not supported when running without workers, so
